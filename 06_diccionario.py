@@ -1,0 +1,71 @@
+"""Genera el diccionario de variables del panel con fuente, descripción y cobertura 2017–2025."""
+import os, re, pandas as pd
+B = os.path.expanduser("~/mnt/feminista"); O = f"{B}/ouputs"
+p = pd.read_parquet(f"{O}/01_datos_procesados/panel_mpio_anio.parquet")
+R = [
+ (r"^nac_total$", "DANE EEVV Cuadro 7", "Nacimientos totales por municipio de residencia de la madre (0 si el municipio no aparece en el cuadro)"),
+ (r"^nac_madre_10_14$", "DANE EEVV Cuadro 7", "Nacimientos de madres de 10 a 14 años (residencia de la madre)"),
+ (r"^fecund_10_14$", "Calculado (DANE EEVV + proyecciones)", "Fecundidad 10–14 propia: nacimientos de madres 10–14 por 1.000 niñas de 10–14 (sin vacíos)"),
+ (r"^pct_nac_madre_10_14$", "Calculado (DANE EEVV)", "% de nacimientos de madres de 10–14"),
+ (r"^siv_total$", "SIVIGILA 875 (INS)", "Casos notificados de violencia de género e intrafamiliar (todas las edades; municipio de ocurrencia). Microdatos públicos sin tipo de violencia"),
+ (r"^siv_nna$", "SIVIGILA 875 (INS)", "Casos notificados con víctima menor de 18 años"),
+ (r"^siv_0_13$", "SIVIGILA 875 (INS)", "Casos con víctima de 0 a 13 años"), (r"^siv_nna_mujer$", "SIVIGILA 875 (INS)", "Casos con víctima mujer menor de 18"),
+ (r"^siv_nna_gestante$", "SIVIGILA 875 (INS)", "Víctimas menores de 18 registradas como gestantes"),
+ (r"^siv_nna_migrante$", "SIVIGILA 875 (INS)", "Víctimas menores de 18 registradas como migrantes"),
+ (r"^siv_mujer_10_14_gestante$", "SIVIGILA 875 (INS)", "Niñas de 10–14 víctimas registradas como gestantes"),
+ (r"^tasa_siv_nna$", "Calculado", "Casos SIVIGILA NNA por 100.000 personas de 0–17"), (r"^tasa_siv_0_13$", "Calculado", "Casos SIVIGILA 0–13 por 100.000 de 0–13"),
+ (r"^tasa_siv_nna_mujer$", "Calculado", "Casos SIVIGILA en niñas y adolescentes por 100.000 mujeres de 0–17"),
+ (r"^tasa_siv_nina_10_14_gestante$", "Calculado", "Niñas 10–14 víctimas gestantes (SIVIGILA) por 100.000 niñas de 10–14"),
+ (r"^ratio_salud_justicia_nna$", "Calculado", "Casos SIVIGILA NNA (toda violencia de género/intrafamiliar) por víctima NNA de delitos sexuales en Fiscalía. Indicador de brecha, NO comparación del mismo delito"),
+ (r"^cod_dane$", "DANE", "Código DANE del municipio (5 dígitos)"), (r"^anio$", "—", "Año (del hecho, para Fiscalía)"),
+ (r"^pob_total$", "DANE proyecciones CNPV 2018", "Población total"), (r"^pob_mujeres$", "DANE proyecciones CNPV 2018", "Población de mujeres"),
+ (r"^pob_0_17$", "DANE proyecciones CNPV 2018", "Población de 0 a 17 años"), (r"^pob_0_13$", "DANE proyecciones CNPV 2018", "Población de 0 a 13 años"),
+ (r"^muj_0_17$", "DANE proyecciones CNPV 2018", "Mujeres de 0 a 17 años"), (r"^muj_10_14$", "DANE proyecciones CNPV 2018", "Mujeres de 10 a 14 años"),
+ (r"^vs_total$", "Fiscalía V3", "Víctimas de delitos sexuales (todas las edades)"), (r"^vs_nna$", "Fiscalía V3", "Víctimas NNA de delitos sexuales"),
+ (r"^vs_0_13$", "Fiscalía V3", "Víctimas de 0 a 13 años"), (r"^vs_nna_mujer$", "Fiscalía V3", "Víctimas NNA mujeres"),
+ (r"^vs_nna_venezolana$", "Fiscalía V3", "Víctimas NNA nacidas en Venezuela"),
+ (r"^vs_ctrl_social$", "Fiscalía V3", "Víctimas con agravante Art. 211 N.8 (control social, temor u obediencia en la comunidad)"),
+ (r"^vs_embarazo$", "Fiscalía V3", "Víctimas con agravante de embarazo (Art. 211 N.6)"),
+ (r"^vs_nna_archivado_indag$", "Fiscalía V3", "Víctimas NNA con caso inactivo en etapa de indagación"),
+ (r"^vs_nna_avanza$", "Fiscalía V3", "Víctimas NNA con caso en juicio o ejecución de penas"),
+ (r"^imp_(\w+?)_(nna|adulto)_(n|archivado_indag|avanza)$", "Fiscalía V3 (agregado)", "Impunidad: conteo por título de delito y población (n = total; archivado_indag; avanza)"),
+ (r"^pct_archiv_", "Fiscalía V3 (calculado)", "% de víctimas con caso archivado en indagación, por delito y población"),
+ (r"^pct_avanza_", "Fiscalía V3 (calculado)", "% de víctimas con caso en juicio o ejecución de penas, por delito y población"),
+ (r"^tasa_vs_nna$", "Calculado", "Víctimas NNA de delitos sexuales por 100.000 personas de 0–17"),
+ (r"^tasa_vs_0_13$", "Calculado", "Víctimas de 0–13 por 100.000 personas de 0–13"),
+ (r"^tasa_vs_nna_mujer$", "Calculado", "Víctimas NNA mujeres por 100.000 mujeres de 0–17"),
+ (r"^tasa_vs_total$", "Calculado", "Víctimas de delitos sexuales por 100.000 habitantes"),
+ (r"^tasa_homicidios$", "Calculado (CEDE)", "Homicidios por 100.000 habitantes"),
+ (r"^td_fecund_10_14$", "TerriData (MinSalud/DANE EEVV)", "Tasa de fecundidad específica 10–14 años (por 1.000 mujeres). Faltantes ≈ 1/3 de municipios-año"),
+ (r"^td_pct_nac_madre_menor14$", "TerriData (MinSalud)", "% de nacidos vivos de madres menores de 14 años"),
+ (r"^td_ml_", "TerriData (MinDefensa / Medicina Legal)", "Tasas de exámenes médico-legales (delito sexual) o violencia intrafamiliar por edad; solo 2018–2021"),
+ (r"^td_vif_", "TerriData (MinDefensa)", "Tasa de violencia intrafamiliar contra niñez; solo 2018–2021"),
+ (r"^homicidios$", "CEDE conflicto", "Número total de homicidios (hasta 2023)"),
+ (r"^desplazados_expulsion$", "CEDE conflicto", "Personas expulsadas por desplazamiento (hasta 2019)"),
+ (r"^coca$", "CEDE conflicto", "Dummy presencia de coca"), (r"^gpc$", "CEDE", "Gasto per cápita (sin datos en el periodo; no usar)"),
+ (r"^DF_desemp_fisc$", "CEDE buen gobierno", "Índice de desempeño fiscal"), (r"^MDM_g_puntaje$", "CEDE buen gobierno", "Medición de desempeño municipal, puntaje (2016–2023)"),
+ (r"^ucdp_eventos$", "UCDP GED 26.1", "Eventos de violencia organizada (precisión ≤ municipal)"), (r"^ucdp_muertes$", "UCDP GED 26.1", "Muertes (best) en esos eventos"),
+ (r"^ucdp_eventos_civiles$", "UCDP GED 26.1", "Eventos de violencia unilateral contra civiles"),
+ (r"^periodo_principal$", "—", "1 si 2017–2025 (periodo de análisis principal)"), (r"^anio_incompleto$", "—", "1 si año incompleto"),
+ (r"^leg_casos_vs$", "CNMH-OMC", "Legado: casos de violencia sexual en el conflicto, 1985–2016"),
+ (r"^leg_casos_vs_(\w+)$", "CNMH-OMC", "Legado: casos 1985–2016 por presunto responsable (o 'post' = 2017–2025)"),
+ (r"^leg_vict_vs$", "CNMH-OMC", "Legado: víctimas de violencia sexual 1985–2016"), (r"^leg_vict_vs_nna$", "CNMH-OMC", "Legado: víctimas NNA (infancia y adolescencia)"),
+ (r"^leg_vict_vs_mujer$", "CNMH-OMC", "Legado: víctimas mujeres"), (r"^leg_reclut_nna$", "CNMH-OMC", "Legado: víctimas de reclutamiento de NNA 1985–2016"),
+ (r"^tasa_leg_", "Calculado (CNMH + DANE)", "Tasa de legado por 100.000 (población promedio 1985–2016)"),
+ (r"^legado_vs_dummy$", "Calculado", "1 si hubo al menos un caso de violencia sexual armada 1985–2016"),
+ (r"^indrural$", "CEDE", "Índice de ruralidad"), (r"^areaoficialkm2$", "CEDE", "Área (km²)"), (r"^altura$", "CEDE", "Altura media (m)"),
+ (r"^discapital$", "CEDE", "Distancia a la capital del departamento (km)"),
+ (r"^ipm_2018$", "TerriData (CNPV 2018)", "IPM total"), (r"^ipm_rural_2018$", "TerriData (CNPV 2018)", "IPM rural"),
+ (r"^ipm_jef_fem_2018$", "TerriData (CNPV 2018)", "IPM en hogares con jefatura femenina"),
+ (r"^cede_acc_(farc|eln|auc)_8516$", "CEDE conflicto", "Acciones contra civiles y homicidios por actor, acumulado 1985–2016"),
+ (r"^cede_desplaz_expul_8516$", "CEDE conflicto", "Desplazamiento expulsión acumulado 1985–2016"), (r"^cede_anios_coca_8516$", "CEDE conflicto", "Años con coca 1985–2016"),
+ (r"^pdet$", "Decreto 893/2017", "Municipio PDET"), (r"^zomac$", "Decreto 1650/2017", "Municipio ZOMAC"),
+ (r"^pob_2025$", "DANE", "Población 2025"), (r"^mpio_pequeno_menos5000$", "Calculado", "1 si población 2025 < 5.000 (para supresión en publicación, no para excluir)"),
+]
+rows = []
+q = p[p.periodo_principal == 1]
+for c in p.columns:
+    f, d = next(((f, d) for rx, f, d in R if re.search(rx, c)), ("—", "Sin descripción"))
+    rows.append({"variable": c, "fuente": f, "descripcion": d, "tipo": str(p[c].dtype), "cobertura_2017_2025": f"{q[c].notna().mean():.0%}"})
+dd = pd.DataFrame(rows); dd.to_csv(f"{O}/02_diccionarios_metadatos/diccionario_panel.csv", index=False, encoding="utf-8-sig")
+print(len(dd), "variables |", (dd.descripcion == "Sin descripción").sum(), "sin descripción:", dd[dd.descripcion == "Sin descripción"].variable.tolist())
